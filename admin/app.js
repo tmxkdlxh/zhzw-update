@@ -2148,14 +2148,14 @@ function init() {
     };
   }
 /* ---------- 在线热更新（GitHub 公开仓库 + 多线路国内 CDN 自动兜底） ---------- */
-const APP_VER = '5.8';
-const APP_BUILD = 508;
+const APP_VER = '5.8.1';
+const APP_BUILD = 509;
 const APP_CHANNEL = 'admin';
 const UPDATE_MIRRORS = [
-  'https://cdn.jsdelivr.net/gh/tmxkdlxh/zhzw-update@main/',
-  'https://fastly.jsdelivr.net/gh/tmxkdlxh/zhzw-update@main/',
   'https://ghfast.top/https://raw.githubusercontent.com/tmxkdlxh/zhzw-update/main/',
   'https://raw.githubusercontent.com/tmxkdlxh/zhzw-update/main/',
+  'https://cdn.jsdelivr.net/gh/tmxkdlxh/zhzw-update@main/',
+  'https://fastly.jsdelivr.net/gh/tmxkdlxh/zhzw-update@main/',
 ];
 const HOT_PENDING = {};
 let HOT_SEQ = 0;
@@ -2196,16 +2196,22 @@ function nativeHotUpdate(indexUrl, appJsUrl) {
 
 async function fetchUpdateManifest() {
   const bust = '?t=' + Date.now();
-  let lastErr = null;
-  for (const base of UPDATE_MIRRORS) {
-    try {
-      const res = await transport(base + 'version.json' + bust, { cache: 'no-store' });
-      if (!res.ok) continue;
-      const info = JSON.parse((await res.text()).trim());
-      if (info && info.build) return { base, info };
-    } catch (e) { lastErr = e; }
+  const jobs = UPDATE_MIRRORS.map(async (base) => {
+    const res = await transport(base + 'version.json' + bust, { cache: 'no-store' });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const info = JSON.parse((await res.text()).trim());
+    if (!(info && info.build)) throw new Error('invalid manifest');
+    return { base, info };
+  });
+  const results = await Promise.allSettled(jobs);
+  let best = null;
+  for (const r of results) {
+    if (r.status === 'fulfilled') {
+      if (!best || Number(r.value.info.build) > Number(best.info.build)) best = r.value;
+    }
   }
-  throw lastErr || new Error('全部更新线路暂不可达');
+  if (best) return best;
+  throw new Error('全部更新线路暂不可达');
 }
 
 async function checkUpdate(manual) {
