@@ -2149,14 +2149,14 @@ function init() {
   }
 /* ---------- 在线热更新（GitHub 公开仓库 + 多线路国内 CDN 自动兜底） ---------- */
 const APP_VER = '5.8.2';
-const APP_BUILD = 510;
+const APP_BUILD = 511;
 const APP_CHANNEL = 'admin';
+const GH_REPO = 'tmxkdlxh/zhzw-update';
 const UPDATE_MIRRORS = [
-  'https://ghfast.top/https://raw.githubusercontent.com/tmxkdlxh/zhzw-update/main/',
-  'https://gh-proxy.com/https://raw.githubusercontent.com/tmxkdlxh/zhzw-update/main/',
-  'https://raw.githubusercontent.com/tmxkdlxh/zhzw-update/main/',
-  'https://cdn.jsdelivr.net/gh/tmxkdlxh/zhzw-update@main/',
-  'https://fastly.jsdelivr.net/gh/tmxkdlxh/zhzw-update@main/',
+  `https://ghfast.top/https://raw.githubusercontent.com/${GH_REPO}/main/`,
+  `https://gh-proxy.com/https://raw.githubusercontent.com/${GH_REPO}/main/`,
+  `https://raw.githubusercontent.com/${GH_REPO}/main/`,
+  `https://cdn.jsdelivr.net/gh/${GH_REPO}@main/`,
 ];
 const HOT_PENDING = {};
 let HOT_SEQ = 0;
@@ -2195,15 +2195,37 @@ function nativeHotUpdate(indexUrl, appJsUrl) {
   });
 }
 
+async function fetchManifestAt(base, bust) {
+  const res = await transport(base + 'version.json' + bust, { cache: 'no-store' });
+  if (!res.ok) throw new Error('HTTP ' + res.status);
+  const info = JSON.parse((await res.text()).trim());
+  if (!(info && info.build)) throw new Error('invalid manifest');
+  return { base, info };
+}
+
+async function fetchLatestTagManifest(bust) {
+  const res = await transport(`https://data.jsdelivr.com/v1/packages/gh/${GH_REPO}` + bust, { cache: 'no-store' });
+  if (!res.ok) throw new Error('HTTP ' + res.status);
+  const meta = JSON.parse((await res.text()).trim());
+  const vers = (meta && meta.versions) || [];
+  let maxB = 0;
+  for (const v of vers) {
+    const s = typeof v === 'string' ? v : (v && v.version) || '';
+    const m = /^b(\d+)$/.exec(s);
+    if (m && Number(m[1]) > maxB) maxB = Number(m[1]);
+  }
+  if (!maxB) throw new Error('no b-tag');
+  return fetchManifestAt(`https://cdn.jsdelivr.net/gh/${GH_REPO}@b${maxB}/`, '');
+}
+
 async function fetchUpdateManifest() {
   const bust = '?t=' + Date.now();
-  const jobs = UPDATE_MIRRORS.map(async (base) => {
-    const res = await transport(base + 'version.json' + bust, { cache: 'no-store' });
-    if (!res.ok) throw new Error('HTTP ' + res.status);
-    const info = JSON.parse((await res.text()).trim());
-    if (!(info && info.build)) throw new Error('invalid manifest');
-    return { base, info };
-  });
+  const jobs = [
+    fetchManifestAt(`https://cdn.jsdelivr.net/gh/${GH_REPO}@b${APP_BUILD + 1}/`, ''),
+    fetchManifestAt(`https://cdn.jsdelivr.net/gh/${GH_REPO}@b${APP_BUILD + 2}/`, ''),
+    fetchLatestTagManifest(bust),
+    ...UPDATE_MIRRORS.map((base) => fetchManifestAt(base, bust)),
+  ];
   const results = await Promise.allSettled(jobs);
   let best = null;
   for (const r of results) {
