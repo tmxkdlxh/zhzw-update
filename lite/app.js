@@ -1646,8 +1646,8 @@ async function punchBatch(p, msg) {
 }
 
 /* ---------- 在线热更新（GitHub 公开仓库 + 多线路国内 CDN 自动兜底） ---------- */
-const APP_VER = '5.8.1';
-const APP_BUILD = 509;
+const APP_VER = '5.8.2';
+const APP_BUILD = 510;
 const APP_CHANNEL = 'lite';
 const UPDATE_MIRRORS = [
   'https://ghfast.top/https://raw.githubusercontent.com/tmxkdlxh/zhzw-update/main/',

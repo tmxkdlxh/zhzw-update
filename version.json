@@ -1,8 +1,8 @@
 {
-  "version": "5.8.1",
-  "build": 509,
+  "version": "5.8.2",
+  "build": 510,
   "minShell": 9,
-  "notes": "1. 5线路并发查更新+禁用系统HTTP缓存，彻底解决jsDelivr 12小时缓存延迟\n2. 顶栏翡翠绿版本徽章 + ⚡ 一键写单",
+  "notes": "热更新实测成功！顶栏版本徽章切换为琥珀金 v5.8.2",
   "apk": {
     "lite": "睿智装维.apk",
     "admin": "管理员版本.apk"
