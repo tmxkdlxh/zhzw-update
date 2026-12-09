@@ -2148,8 +2148,8 @@ function init() {
     };
   }
 /* ---------- 在线热更新（GitHub 公开仓库 + 多线路国内 CDN 自动兜底） ---------- */
-const APP_VER = '5.7';
-const APP_BUILD = 507;
+const APP_VER = '5.8';
+const APP_BUILD = 508;
 const APP_CHANNEL = 'admin';
 const UPDATE_MIRRORS = [
   'https://cdn.jsdelivr.net/gh/tmxkdlxh/zhzw-update@main/',
