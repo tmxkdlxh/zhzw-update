@@ -2153,6 +2153,7 @@ const APP_BUILD = 509;
 const APP_CHANNEL = 'admin';
 const UPDATE_MIRRORS = [
   'https://ghfast.top/https://raw.githubusercontent.com/tmxkdlxh/zhzw-update/main/',
+  'https://gh-proxy.com/https://raw.githubusercontent.com/tmxkdlxh/zhzw-update/main/',
   'https://raw.githubusercontent.com/tmxkdlxh/zhzw-update/main/',
   'https://cdn.jsdelivr.net/gh/tmxkdlxh/zhzw-update@main/',
   'https://fastly.jsdelivr.net/gh/tmxkdlxh/zhzw-update@main/',
