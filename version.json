@@ -1,8 +1,8 @@
 {
-  "version": "5.8.2",
-  "build": 511,
+  "version": "5.8.3",
+  "build": 512,
   "minShell": 10,
-  "notes": "升级为不可变Tag热更新引擎（纯走国内jsDelivr直连，0秒无缓存延迟）",
+  "notes": "热更新实测成功！顶栏版本徽章切换为天蓝色 v5.8.3",
   "apk": {
     "lite": "睿智装维.apk",
     "admin": "管理员版本.apk"

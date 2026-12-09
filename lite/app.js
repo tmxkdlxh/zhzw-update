@@ -1646,8 +1646,8 @@ async function punchBatch(p, msg) {
 }
 
 /* ---------- 在线热更新（GitHub 公开仓库 + 多线路国内 CDN 自动兜底） ---------- */
-const APP_VER = '5.8.2';
-const APP_BUILD = 511;
+const APP_VER = '5.8.3';
+const APP_BUILD = 512;
 const APP_CHANNEL = 'lite';
 const GH_REPO = 'tmxkdlxh/zhzw-update';
 const UPDATE_MIRRORS = [
