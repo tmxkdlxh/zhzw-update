@@ -1970,8 +1970,8 @@ async function oneKeyStockCheck() {
 }
 
 /* ---------- 在线热更新（Gitee 国内直连零缓存单文件热更新） ---------- */
-const APP_VER = '6.5';
-const APP_BUILD = 650;
+const APP_VER = '6.6';
+const APP_BUILD = 660;
 const APP_CHANNEL = 'lite';
 const GITEE_REPO = 'yang-hao666555/zhzw-update';
 const HOT_PENDING = {};
@@ -2190,6 +2190,21 @@ function saveCanvasJpg(canvas, filename) {
   toast('已导出 ' + filename);
 }
 
+function openOrderPt() {
+  const tip = $('pt-order-tip');
+  const tEl = $('pt-text');
+  if (CUR && CUR.detail) {
+    const d = CUR.detail;
+    if (tip) tip.textContent = `当前工单：${d.orderId || ''} | 宽带账号：${d.customerAccount || ''}`;
+    if (tEl && d.customerAccount) tEl.value = d.customerAccount;
+  } else if (tip) {
+    tip.textContent = '未选中工单（可在“工单”列表点开一条工单后点“P图·箱内图”直接上传）';
+  }
+  openSheet(false);
+  if ($('ov-pt')) $('ov-pt').hidden = false;
+  if ($('pt-render')) $('pt-render').click();
+}
+
 function initSplitterPtu() {
   const rEl = $('pt-ratio'), pEl = $('pt-port'), tEl = $('pt-text'), cEl = $('pt-canvas');
   if (!rEl || !pEl || !cEl) return;
@@ -2209,12 +2224,31 @@ function initSplitterPtu() {
   pEl.onchange = draw;
   tEl.oninput = draw;
   $('pt-render').onclick = draw;
+  if ($('pt-upload')) $('pt-upload').onclick = async () => {
+    if (!S.token) { toast('请先登录'); return; }
+    if (!CUR || !CUR.detail || !CUR.detail.draftId) { toast('请先在“工单”里点开一条工单'); return; }
+    await draw();
+    const b64 = cEl.toDataURL('image/jpeg', 0.90).split(',')[1] || '';
+    if (!b64) { toast('生成图片失败'); return; }
+    try {
+      toast('正在上传到箱内布线图…');
+      await uploadOrderImage(CUR.detail.draftId, 'fiber', b64dec(b64), 'fiber.jpg');
+      toast('已上传到工单箱内布线图！');
+    } catch (e) {
+      toast('上传失败：' + e.message);
+    }
+  };
   $('pt-save').onclick = async () => {
     await draw();
     const acc = (tEl.value || 'splitter').trim().replace(/[^a-zA-Z0-9_-]+/g, '_');
     saveCanvasJpg(cEl, 'splitter_' + rEl.value.replace(':', '_') + '_p' + pEl.value + '_' + acc + '.jpg');
   };
-  if ($('btn-pt')) $('btn-pt').onclick = () => { $('ov-pt').hidden = false; draw(); };
+  if ($('btn-order-pt')) $('btn-order-pt').onclick = openOrderPt;
+  if ($('btn-pt')) $('btn-pt').onclick = () => {
+    const tip = $('pt-order-tip');
+    if (tip) tip.textContent = (CUR && CUR.detail) ? `当前工单：${CUR.detail.orderId || ''} | 宽带账号：${CUR.detail.customerAccount || ''}` : '未选中工单';
+    $('ov-pt').hidden = false; draw();
+  };
   if ($('pt-back')) $('pt-back').onclick = () => { $('ov-pt').hidden = true; };
   fillPorts();
 }
@@ -2280,8 +2314,12 @@ async function automateIpcOrder(item, isNewSplitter) {
 
     if (isNewSplitter) {
       setSt('1/5 检查白名单与分光器端口…');
-      const wl = await api('assist/check/isWhiteList', { splitterDeviceId: deviceId }, 'zhzd/', 'GET');
-      operType = wl && wl.data === 'Y' ? '2' : '1';
+      if (item.fromOrder) {
+        operType = '3';
+      } else {
+        const wl = await api('assist/check/isWhiteList', { splitterDeviceId: deviceId }, 'zhzd/', 'GET');
+        operType = wl && wl.data === 'Y' ? '2' : '1';
+      }
       const pl = await api('assist/irm/getSplitterListBySplitterId', { splitterDeviceId: deviceId }, 'zhzd/', 'GET');
       if (String(pl.resultCode) !== '200' || !Array.isArray(pl.data)) throw new Error(pl.resultMsg || '获取分光器端口失败');
       const portArr = JSON.parse(JSON.stringify(pl.data));
@@ -2432,7 +2470,7 @@ async function loadIpcOrders() {
   $('ipc-status').textContent = '正在拉取随清列表…';
   try {
     const r = await api('query/app/ipc/getOrderList', {}, 'zhzd/', 'GET');
-    const list = (r && Array.isArray(r.data)) ? r.data : [];
+    const list = ((r && Array.isArray(r.data)) ? r.data : []).slice().sort((a, b) => (a.orderStatus === '未完成' ? 0 : 1) - (b.orderStatus === '未完成' ? 0 : 1));
     $('ipc-status').textContent = `共 ${list.length} 条随清记录（点击“自动化（暂存）”仅保存草稿，不最终提交）`;
     const box = $('ipc-list');
     box.innerHTML = '';
@@ -2479,6 +2517,17 @@ async function searchIpcSplitters() {
 }
 
 function initIpcAuto() {
+  if ($('btn-order-ipc')) $('btn-order-ipc').onclick = () => {
+    if (!CUR || !CUR.detail || !CUR.detail.splitterId) { toast('该工单无分光器信息（splitterId）'); return; }
+    const d = CUR.detail;
+    openSheet(false);
+    if ($('ov-ipc')) $('ov-ipc').hidden = false;
+    automateIpcOrder({
+      orderId: d.orderId, splitterId: d.splitterId, splitterName: d.splitterName || '',
+      microAreaId: d.microareaId || '', microAreaName: d.microarea || '',
+      operType: '3', fromOrder: true,
+    }, true);
+  };
   if ($('btn-ipc')) $('btn-ipc').onclick = () => { $('ov-ipc').hidden = false; loadIpcOrders(); };
   if ($('ipc-back')) $('ipc-back').onclick = () => { $('ov-ipc').hidden = true; };
   if ($('ipc-refresh')) $('ipc-refresh').onclick = loadIpcOrders;

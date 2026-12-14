@@ -148,7 +148,7 @@ main{padding:10px 12px 34px;max-width:780px;margin:0 auto}
 </head>
 <body>
 <header>
-  <b>睿智装维</b><span class="ver" id="btn-update" title="点击检查更新" style="cursor:pointer;background:rgba(16,185,129,.22);color:#6ee7b7">v6.5</span>
+  <b>睿智装维</b><span class="ver" id="btn-update" title="点击检查更新" style="cursor:pointer;background:rgba(16,185,129,.22);color:#6ee7b7">v6.6</span>
   <span class="who" id="who"></span>
   <button class="head-btn" id="btn-pt">P图</button>
   <button class="head-btn" id="btn-ipc">核查</button>
@@ -187,6 +187,10 @@ main{padding:10px 12px 34px;max-width:780px;margin:0 auto}
     <button class="btn" id="btn-fttr">热力图</button>
   </div>
   <div class="row">
+    <button class="btn" id="btn-order-pt">P图·箱内图</button>
+    <button class="btn" id="btn-order-ipc">核查端口</button>
+  </div>
+  <div class="row">
     <button class="btn" id="btn-replan">换点</button>
     <button class="btn" id="btn-close">收起</button>
   </div>
@@ -196,7 +200,7 @@ main{padding:10px 12px 34px;max-width:780px;margin:0 auto}
 <div id="login" class="on">
   <div class="login-box">
     <h1>睿智装维</h1>
-    <div class="sub">v6.5 · 启动自动热更新 · 一键盘点</div>
+    <div class="sub">v6.6 · 启动自动热更新 · 一键盘点</div>
     <input id="phone" type="tel" inputmode="numeric" maxlength="11" placeholder="输入 11 位手机号" autocomplete="off">
     <button class="btn primary" id="btn-go">登 录</button>
     <div id="tip"></div>
@@ -223,9 +227,11 @@ main{padding:10px 12px 34px;max-width:780px;margin:0 auto}
         <label class="small dim" style="display:block;margin-bottom:5px">宽带账号 / 标签文字（自动缩放到纸条内）</label>
         <input class="input" id="pt-text" placeholder="例如：hzqty68854201" autocomplete="off">
       </div>
+      <div class="small dim" id="pt-order-tip" style="margin-bottom:8px"></div>
       <div class="actions">
         <button class="btn primary" id="pt-render">生成预览</button>
-        <button class="btn accent" id="pt-save">保存图片</button>
+        <button class="btn accent" id="pt-upload">上传到工单箱内布线图</button>
+        <button class="btn" id="pt-save">保存图片</button>
       </div>
     </div>
     <div class="panel" style="padding:10px;text-align:center">
