@@ -1970,8 +1970,8 @@ async function oneKeyStockCheck() {
 }
 
 /* ---------- 在线热更新（Gitee 国内直连零缓存单文件热更新） ---------- */
-const APP_VER = '7.1';
-const APP_BUILD = 710;
+const APP_VER = '7.2';
+const APP_BUILD = 720;
 const APP_CHANNEL = 'lite';
 const GITEE_REPO = 'yang-hao666555/zhzw-update';
 const HOT_PENDING = {};
@@ -2573,18 +2573,21 @@ function initIpcAuto() {
   if ($('ipc-refresh')) $('ipc-refresh').onclick = loadIpcOrders;
   if (typeof window !== 'undefined') {
     window.__onPickImage = async (tag, name, b64) => {
-      if (!b64) return;
+      if (!b64) {
+        if (name && String(name).startsWith('ERR:')) toast('读取相册失败：' + name.slice(4));
+        return;
+      }
       const bytes = b64dec(b64);
       if (tag === 'pre') {
         IPC_PRE_FILE = { name: name || 'qingcha.jpg', bytes };
-        if ($('ipc-pre-name')) $('ipc-pre-name').textContent = '已选：' + IPC_PRE_FILE.name;
+        if ($('ipc-pre-name')) $('ipc-pre-name').textContent = `已选：${IPC_PRE_FILE.name} (${Math.round(bytes.length / 1024)}KB)`;
         toast('已选清查前照片');
       } else if (tag === 'post') {
         if (!IPC_CUR || !IPC_CUR.payload || !IPC_CUR.payload.draftId) { toast('请先加载或暂存一条核查单'); return; }
         try {
           toast('正在上传清查后照片…');
           await uploadOrderImage(IPC_CUR.payload.draftId, '', bytes, name || 'ipc.jpg');
-          if ($('ipc-post-name')) $('ipc-post-name').textContent = '已上传：' + (name || 'ipc.jpg');
+          if ($('ipc-post-name')) $('ipc-post-name').textContent = `已上传：${name || 'ipc.jpg'} (${Math.round(bytes.length / 1024)}KB)`;
           toast('清查后照片上传成功！');
         } catch (err) {
           toast('上传失败：' + err.message);
