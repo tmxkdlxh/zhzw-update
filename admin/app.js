@@ -2506,10 +2506,11 @@ function saveCanvasJpg(canvas, filename) {
 function openOrderPt() {
   const tip = el('pt-order-tip');
   const tEl = el('pt-text');
-  const d = (CUR && (CUR.detail || CUR.row)) || null;
-  if (d) {
-    if (tip) tip.textContent = `当前工单：${d.orderId || ''} | 宽带账号：${d.customerAccount || ''}`;
-    if (tEl && d.customerAccount) tEl.value = d.customerAccount;
+  if (CUR && (CUR.detail || CUR.row)) {
+    const oid = (CUR.detail && CUR.detail.orderId) || (CUR.row && (CUR.row.no || CUR.row.orderId)) || '';
+    const acc = (CUR.detail && CUR.detail.customerAccount) || (CUR.row && (CUR.row.acc || CUR.row.customerAccount)) || '';
+    if (tip) tip.textContent = `当前工单：${oid} | 宽带账号：${acc}`;
+    if (tEl && acc && acc !== '-') tEl.value = acc;
   } else if (tip) {
     tip.textContent = '未选中工单（可在“工单”列表点开一条工单后点“P图·箱内图”直接上传）';
   }
@@ -2539,7 +2540,7 @@ function initSplitterPtu() {
   el('pt-render').onclick = draw;
   if (el('pt-upload')) el('pt-upload').onclick = async () => {
     if (!S.token) { toast('请先登录'); return; }
-    const did = CUR && ((CUR.detail && CUR.detail.draftId) || (CUR.row && CUR.row.draftId));
+    const did = CUR && ((CUR.detail && CUR.detail.draftId) || (CUR.row && (CUR.row.draft || CUR.row.draftId)));
     if (!did) { toast('请先在“工单”里点开一条工单'); return; }
     await draw();
     const b64 = cEl.toDataURL('image/jpeg', 0.90).split(',')[1] || '';
@@ -2827,10 +2828,11 @@ async function searchIpcSplitters() {
 
 function initIpcAuto() {
   if (el('btn-order-ipc')) el('btn-order-ipc').onclick = async () => {
-    if (!CUR || !CUR.row || !CUR.row.draftId) { toast('请先点开一条工单'); return; }
+    const did = CUR && ((CUR.detail && CUR.detail.draftId) || (CUR.row && (CUR.row.draft || CUR.row.draftId)));
+    if (!did) { toast('请先点开一条工单'); return; }
     try {
       toast('正在读取工单分光器信息…');
-      const d = CUR.detail || await orderDetail(CUR.row.draftId);
+      const d = CUR.detail || await orderDetail(did);
       CUR.detail = d;
       let sid = d.splitterId || '';
       let sname = d.splitterName || '';
@@ -2843,7 +2845,7 @@ function initIpcAuto() {
       openSheet(false);
       switchView('ipc');
       automateIpcOrder({
-        orderId: d.orderId || CUR.row.orderId, splitterId: sid, splitterName: sname,
+        orderId: d.orderId || (CUR.row && (CUR.row.no || CUR.row.orderId)) || '', splitterId: sid, splitterName: sname,
         microAreaId: d.microareaId || '', microAreaName: d.microarea || '',
         operType: '3', fromOrder: true,
       }, true);
@@ -2908,8 +2910,8 @@ function init() {
     };
   }
 /* ---------- 在线热更新（Gitee 国内直连零缓存单文件热更新） ---------- */
-const APP_VER = '6.7';
-const APP_BUILD = 670;
+const APP_VER = '6.8';
+const APP_BUILD = 680;
 const APP_CHANNEL = 'admin';
 const GITEE_REPO = 'yang-hao666555/zhzw-update';
 const HOT_PENDING = {};
