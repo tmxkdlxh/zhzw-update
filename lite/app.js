@@ -1970,8 +1970,8 @@ async function oneKeyStockCheck() {
 }
 
 /* ---------- 在线热更新（Gitee 国内直连零缓存单文件热更新） ---------- */
-const APP_VER = '6.6';
-const APP_BUILD = 660;
+const APP_VER = '6.7';
+const APP_BUILD = 670;
 const APP_CHANNEL = 'lite';
 const GITEE_REPO = 'yang-hao666555/zhzw-update';
 const HOT_PENDING = {};
@@ -2193,8 +2193,8 @@ function saveCanvasJpg(canvas, filename) {
 function openOrderPt() {
   const tip = $('pt-order-tip');
   const tEl = $('pt-text');
-  if (CUR && CUR.detail) {
-    const d = CUR.detail;
+  const d = (CUR && (CUR.detail || CUR.row)) || null;
+  if (d) {
     if (tip) tip.textContent = `当前工单：${d.orderId || ''} | 宽带账号：${d.customerAccount || ''}`;
     if (tEl && d.customerAccount) tEl.value = d.customerAccount;
   } else if (tip) {
@@ -2226,13 +2226,14 @@ function initSplitterPtu() {
   $('pt-render').onclick = draw;
   if ($('pt-upload')) $('pt-upload').onclick = async () => {
     if (!S.token) { toast('请先登录'); return; }
-    if (!CUR || !CUR.detail || !CUR.detail.draftId) { toast('请先在“工单”里点开一条工单'); return; }
+    const did = CUR && ((CUR.detail && CUR.detail.draftId) || (CUR.row && CUR.row.draftId));
+    if (!did) { toast('请先在“工单”里点开一条工单'); return; }
     await draw();
     const b64 = cEl.toDataURL('image/jpeg', 0.90).split(',')[1] || '';
     if (!b64) { toast('生成图片失败'); return; }
     try {
       toast('正在上传到箱内布线图…');
-      await uploadOrderImage(CUR.detail.draftId, 'fiber', b64dec(b64), 'fiber.jpg');
+      await uploadOrderImage(did, 'fiber', b64dec(b64), 'fiber.jpg');
       toast('已上传到工单箱内布线图！');
     } catch (e) {
       toast('上传失败：' + e.message);
@@ -2517,16 +2518,30 @@ async function searchIpcSplitters() {
 }
 
 function initIpcAuto() {
-  if ($('btn-order-ipc')) $('btn-order-ipc').onclick = () => {
-    if (!CUR || !CUR.detail || !CUR.detail.splitterId) { toast('该工单无分光器信息（splitterId）'); return; }
-    const d = CUR.detail;
-    openSheet(false);
-    if ($('ov-ipc')) $('ov-ipc').hidden = false;
-    automateIpcOrder({
-      orderId: d.orderId, splitterId: d.splitterId, splitterName: d.splitterName || '',
-      microAreaId: d.microareaId || '', microAreaName: d.microarea || '',
-      operType: '3', fromOrder: true,
-    }, true);
+  if ($('btn-order-ipc')) $('btn-order-ipc').onclick = async () => {
+    if (!CUR || !CUR.row || !CUR.row.draftId) { toast('请先点开一条工单'); return; }
+    try {
+      toast('正在读取工单分光器信息…');
+      const d = CUR.detail || await orderDetail(CUR.row.draftId);
+      CUR.detail = d;
+      let sid = d.splitterId || '';
+      let sname = d.splitterName || '';
+      if (!sid && sname) {
+        const sr = await api('assist/irm/getSpitterListBySpitterName', { splitterName: sname }, 'zhzd/', 'GET');
+        const hit = sr && Array.isArray(sr.data) && sr.data[0];
+        if (hit) { sid = hit.splitterId || hit.deviceId || ''; sname = hit.splitterName || hit.deviceName || sname; }
+      }
+      if (!sid) { toast('该工单暂无分光器信息'); return; }
+      openSheet(false);
+      if ($('ov-ipc')) $('ov-ipc').hidden = false;
+      automateIpcOrder({
+        orderId: d.orderId || CUR.row.orderId, splitterId: sid, splitterName: sname,
+        microAreaId: d.microareaId || '', microAreaName: d.microarea || '',
+        operType: '3', fromOrder: true,
+      }, true);
+    } catch (e) {
+      toast('读取工单失败：' + e.message);
+    }
   };
   if ($('btn-ipc')) $('btn-ipc').onclick = () => { $('ov-ipc').hidden = false; loadIpcOrders(); };
   if ($('ipc-back')) $('ipc-back').onclick = () => { $('ov-ipc').hidden = true; };
