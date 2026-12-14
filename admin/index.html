@@ -287,7 +287,7 @@ td.txt{font-family:var(--font-ui)}
 <body>
 <div class="stick">
 <header>
-  <div class="brand"><b>智慧装维 <span class="ver" id="btn-update" title="点击检查更新" style="cursor:pointer;background:rgba(16,185,129,.22);color:#6ee7b7">v7.0</span></b><span class="sub">field assist · admin</span></div>
+  <div class="brand"><b>智慧装维 <span class="ver" id="btn-update" title="点击检查更新" style="cursor:pointer;background:rgba(16,185,129,.22);color:#6ee7b7">v7.1</span></b><span class="sub">field assist · admin</span></div>
   <div class="who" id="who">未登录</div>
   <button class="head-btn" id="btn-accounts">账号</button>
   <button class="head-btn" id="btn-logout" hidden>退出</button>
@@ -402,7 +402,12 @@ td.txt{font-family:var(--font-ui)}
   <section class="view" id="page-ipc" hidden>
     <div class="panel">
       <h2>核查端口 / 随清自动化</h2>
-      <div class="small dim" style="margin-bottom:8px">自动完成：分光器预览（全选是 + 上传清查前图 + 提交）→ 占用端口拔纤测试 → 填宽带账号查询保留尾纤 → <b>暂存草稿（不最终提交，供你核对）</b></div>
+      <div class="small dim" style="margin-bottom:8px">自动完成：拔纤测试 + 占用端口并发查询保留尾纤 → <b>暂存草稿（绝不自动传假图，也不自动最终提交）</b></div>
+      <div class="row" style="margin-top:6px;margin-bottom:8px;align-items:center">
+        <input type="file" id="ipc-pre-file" accept="image/*" style="display:none">
+        <button class="btn" id="ipc-pre-pick" style="flex:0 0 auto">选清查前照片(相册)</button>
+        <span class="small dim" id="ipc-pre-name">未选择</span>
+      </div>
       <div class="actions">
         <button class="btn primary" id="ipc-refresh">拉取随清列表</button>
         <button class="btn" id="ipc-search-btn">搜分光器</button>
@@ -417,6 +422,11 @@ td.txt{font-family:var(--font-ui)}
       <h2 id="ipc-rev-title">待检查草稿</h2>
       <div class="small dim" id="ipc-rev-meta" style="margin-bottom:8px"></div>
       <div id="ipc-rev-ports"></div>
+      <div class="row" style="margin-top:10px;align-items:center">
+        <input type="file" id="ipc-post-file" accept="image/*" style="display:none">
+        <button class="btn primary" id="ipc-post-pick" style="flex:0 0 auto">选清查后照片并上传(相册)</button>
+        <span class="small dim" id="ipc-post-name">未上传</span>
+      </div>
       <div class="actions" style="margin-top:12px">
         <button class="btn accent" id="ipc-final-submit">确认无误，最终提交</button>
         <button class="btn" id="ipc-rev-close">收起</button>
@@ -521,7 +531,7 @@ td.txt{font-family:var(--font-ui)}
 <div id="login" class="on">
   <div class="login-box">
     <h1>智慧装维 · 管理员版本</h1>
-    <div class="sub">v7.0 · 启动自动热更新 · 一键盘点</div>
+    <div class="sub">v7.1 · 启动自动热更新 · 一键盘点</div>
     <div class="notice">普通浏览器会拦截跨域请求：电脑请用 <b>launch-offline.bat</b> 打开，手机请安装 APK。</div>
     <div id="l-accs" hidden>
       <label class="small dim">已保存账号（点选快速切换）</label>

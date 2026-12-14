@@ -1970,8 +1970,8 @@ async function oneKeyStockCheck() {
 }
 
 /* ---------- 在线热更新（Gitee 国内直连零缓存单文件热更新） ---------- */
-const APP_VER = '7.0';
-const APP_BUILD = 700;
+const APP_VER = '7.1';
+const APP_BUILD = 710;
 const APP_CHANNEL = 'lite';
 const GITEE_REPO = 'yang-hao666555/zhzw-update';
 const HOT_PENDING = {};
@@ -2257,6 +2257,7 @@ function initSplitterPtu() {
 
 /* ---------- 核查端口 / 随清自动化（先暂存供核对，确认后再最终提交） ---------- */
 let IPC_CUR = null;
+let IPC_PRE_FILE = null;
 const _uuid = () => 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
   const r = (Math.random() * 16) | 0;
   return (c === 'x' ? r : (r & 0x3) | 0x8).toString(16).toUpperCase();
@@ -2318,6 +2319,11 @@ async function automateIpcOrder(item, isNewSplitter) {
     const microAreaName = item.microAreaName || '';
 
     if (isNewSplitter) {
+      if (!IPC_PRE_FILE || !IPC_PRE_FILE.bytes) {
+        setSt('新开核查请先点上方“选清查前照片(相册)”选择照片（不会自动传假图）');
+        toast('请先从相册选择清查前照片');
+        return;
+      }
       setSt('1/5 检查白名单与分光器端口…');
       if (item.fromOrder) {
         operType = '3';
@@ -2334,9 +2340,8 @@ async function automateIpcOrder(item, isNewSplitter) {
       } else {
         portArr.forEach((p) => { p.isSelected = '是'; });
       }
-      setSt('2/5 上传清查前图片并提交分光器预览（全选是）…');
-      const preImg = await getSplitterPhotoBytes(portArr.length <= 4 ? '1:4' : '1:8', 1, '');
-      await uploadOrderImage(draftId, 'qingchaImg', preImg, 'qingcha.jpg');
+      setSt('2/5 上传你选择的清查前照片并提交分光器预览（全选是）…');
+      await uploadOrderImage(draftId, 'qingchaImg', IPC_PRE_FILE.bytes, IPC_PRE_FILE.name || 'qingcha.jpg');
       const prevRes = await api('assist/submitSplitterPreview', {
         objectId: draftId, orderId, splitterId: deviceId, splitterName: deviceName,
         sameSplitRate: '是', sceneSplitRate: '', zgSplitRate: '1:' + portArr.length,
@@ -2392,59 +2397,49 @@ async function automateIpcOrder(item, isNewSplitter) {
     });
 
     const occList = parsed.filter((x) => x.isOccupied);
-    const firstOcc = occList.find((x) => x.acc) || occList[0] || parsed[0];
-    const firstOccPort = firstOcc ? (Number(firstOcc.serialNumber) || 1) : 1;
-    const firstOccAcc = firstOcc ? (firstOcc.acc || '') : '';
-
-    setSt(`4/5 并发处理 ${occList.length} 个占用端口（拔纤测试 + 并发查询保留尾纤 + 上传核查图）…`);
+    setSt(`4/5 并发处理 ${occList.length} 个占用端口（拔纤测试 + 并发查询保留尾纤，不自动传图）…`);
     const needPull = occList.some((x) => !x.p.pullfibersAccount);
-    const [sharedPull, detImgBytes] = await Promise.all([
-      needPull ? runPullFiberOnce(oltIp, ponId) : Promise.resolve('未发现终端'),
-      getSplitterPhotoBytes(ratio, firstOccPort, firstOccAcc),
-    ]);
+    const sharedPull = needPull ? await runPullFiberOnce(oltIp, ponId) : '未发现终端';
 
-    const [outPorts] = await Promise.all([
-      Promise.all(parsed.map(async (x) => {
-        const { p, portName, portId, relatedBusiness, status, relatedFamilyProdStatus, isCircuit, serialNumber, acc, isOccupied } = x;
-        let pigTail = p.pigTail || (isOccupied ? '存在' : '不存在');
-        let pullfibersAccount = p.pullfibersAccount || '';
-        let hasTail = p.hasTail || '无';
-        let tailAccount = p.tailAccount || '';
-        let operSuggestion = p.operSuggestion || (isOccupied ? '' : '无需操作');
-        let portCheckMark = p.portCheckMark || '';
-        let portCheckMarkDesp = p.portCheckMarkDesp || '';
-        let accountResult = p.accountResult || '';
+    const outPorts = await Promise.all(parsed.map(async (x) => {
+      const { p, portName, portId, relatedBusiness, status, relatedFamilyProdStatus, isCircuit, serialNumber, acc, isOccupied } = x;
+      let pigTail = p.pigTail || (isOccupied ? '存在' : '不存在');
+      let pullfibersAccount = p.pullfibersAccount || '';
+      let hasTail = p.hasTail || '无';
+      let tailAccount = p.tailAccount || '';
+      let operSuggestion = p.operSuggestion || (isOccupied ? '' : '无需操作');
+      let portCheckMark = p.portCheckMark || '';
+      let portCheckMarkDesp = p.portCheckMarkDesp || '';
+      let accountResult = p.accountResult || '';
 
-        if (isOccupied) {
-          pigTail = '存在';
-          if (!pullfibersAccount) pullfibersAccount = sharedPull;
-          if (acc) {
-            hasTail = '有';
-            tailAccount = acc;
-            const sug = await api('assist/getOpersuggestion', {
-              pigTail: '存在', isPortRelatedOpticalCircuit: isCircuit, pullFibersAccount: pullfibersAccount,
-              tailAccount, hasTail: '有', ponId, relatedBusiness, status, oltIp,
-              buttonType: 'query', relatedFamilyProdStatus,
-            }, 'zhzd/', 'GET');
-            if (sug && String(sug.resultCode) === '200' && sug.data) {
-              operSuggestion = sug.data.opersuggestion || '保留尾纤';
-              portCheckMark = sug.data.portCheckMark || '';
-              portCheckMarkDesp = sug.data.portCheckMarkDesp || '';
-              accountResult = sug.data.accountResult || '';
-            }
+      if (isOccupied) {
+        pigTail = '存在';
+        if (!pullfibersAccount) pullfibersAccount = sharedPull;
+        if (acc) {
+          hasTail = '有';
+          tailAccount = acc;
+          const sug = await api('assist/getOpersuggestion', {
+            pigTail: '存在', isPortRelatedOpticalCircuit: isCircuit, pullFibersAccount: pullfibersAccount,
+            tailAccount, hasTail: '有', ponId, relatedBusiness, status, oltIp,
+            buttonType: 'query', relatedFamilyProdStatus,
+          }, 'zhzd/', 'GET');
+          if (sug && String(sug.resultCode) === '200' && sug.data) {
+            operSuggestion = sug.data.opersuggestion || '保留尾纤';
+            portCheckMark = sug.data.portCheckMark || '';
+            portCheckMarkDesp = sug.data.portCheckMarkDesp || '';
+            accountResult = sug.data.accountResult || '';
           }
         }
-        return {
-          splitterPortName: portName, splitterPortId: portId, account: relatedBusiness,
-          relatedFamilyProdStatus, status, pigTail, isPortRelatedOpticalCircuit: isCircuit,
-          pullfibersAccount, hasTail, tailAccount, operSuggestion,
-          portCheckMark, serialNumber, accountResult, portCheckMarkDesp,
-        };
-      })),
-      uploadOrderImage(draftId, '', detImgBytes, 'ipc.jpg'),
-    ]);
+      }
+      return {
+        splitterPortName: portName, splitterPortId: portId, account: relatedBusiness,
+        relatedFamilyProdStatus, status, pigTail, isPortRelatedOpticalCircuit: isCircuit,
+        pullfibersAccount, hasTail, tailAccount, operSuggestion,
+        portCheckMark, serialNumber, accountResult, portCheckMarkDesp,
+      };
+    }));
 
-    setSt('5/5 暂存草稿（不最终提交）…');
+    setSt('5/5 暂存草稿（不传图、不最终提交）…');
 
     const payload = {
       draftId, orderId, splitterId: deviceId, splitterName: deviceName,
@@ -2576,6 +2571,61 @@ function initIpcAuto() {
   if ($('btn-ipc')) $('btn-ipc').onclick = () => { $('ov-ipc').hidden = false; loadIpcOrders(); };
   if ($('ipc-back')) $('ipc-back').onclick = () => { $('ov-ipc').hidden = true; };
   if ($('ipc-refresh')) $('ipc-refresh').onclick = loadIpcOrders;
+  if (typeof window !== 'undefined') {
+    window.__onPickImage = async (tag, name, b64) => {
+      if (!b64) return;
+      const bytes = b64dec(b64);
+      if (tag === 'pre') {
+        IPC_PRE_FILE = { name: name || 'qingcha.jpg', bytes };
+        if ($('ipc-pre-name')) $('ipc-pre-name').textContent = '已选：' + IPC_PRE_FILE.name;
+        toast('已选清查前照片');
+      } else if (tag === 'post') {
+        if (!IPC_CUR || !IPC_CUR.payload || !IPC_CUR.payload.draftId) { toast('请先加载或暂存一条核查单'); return; }
+        try {
+          toast('正在上传清查后照片…');
+          await uploadOrderImage(IPC_CUR.payload.draftId, '', bytes, name || 'ipc.jpg');
+          if ($('ipc-post-name')) $('ipc-post-name').textContent = '已上传：' + (name || 'ipc.jpg');
+          toast('清查后照片上传成功！');
+        } catch (err) {
+          toast('上传失败：' + err.message);
+        }
+      }
+    };
+  }
+  if ($('ipc-pre-pick') && $('ipc-pre-file')) {
+    $('ipc-pre-pick').onclick = () => {
+      if (NATIVE && window.prompt('ZHZW_PICK_IMAGE\npre', '') === 'QUEUED') return;
+      $('ipc-pre-file').click();
+    };
+    $('ipc-pre-file').onchange = async (e) => {
+      const f = e.target.files && e.target.files[0];
+      if (!f) return;
+      const buf = await f.arrayBuffer();
+      IPC_PRE_FILE = { name: f.name || 'qingcha.jpg', bytes: new Uint8Array(buf) };
+      if ($('ipc-pre-name')) $('ipc-pre-name').textContent = '已选：' + IPC_PRE_FILE.name;
+      toast('已选清查前照片：' + IPC_PRE_FILE.name);
+    };
+  }
+  if ($('ipc-post-pick') && $('ipc-post-file')) {
+    $('ipc-post-pick').onclick = () => {
+      if (NATIVE && window.prompt('ZHZW_PICK_IMAGE\npost', '') === 'QUEUED') return;
+      $('ipc-post-file').click();
+    };
+    $('ipc-post-file').onchange = async (e) => {
+      const f = e.target.files && e.target.files[0];
+      if (!f) return;
+      if (!IPC_CUR || !IPC_CUR.payload || !IPC_CUR.payload.draftId) { toast('请先加载或暂存一条核查单'); return; }
+      try {
+        toast('正在上传清查后照片…');
+        const buf = await f.arrayBuffer();
+        await uploadOrderImage(IPC_CUR.payload.draftId, '', new Uint8Array(buf), f.name || 'ipc.jpg');
+        if ($('ipc-post-name')) $('ipc-post-name').textContent = '已上传：' + (f.name || 'ipc.jpg');
+        toast('清查后照片上传成功！');
+      } catch (err) {
+        toast('上传失败：' + err.message);
+      }
+    };
+  }
   if ($('ipc-search-btn')) $('ipc-search-btn').onclick = searchIpcSplitters;
   if ($('ipc-rev-close')) $('ipc-rev-close').onclick = () => { $('ipc-review').hidden = true; };
   if ($('ipc-final-submit')) $('ipc-final-submit').onclick = async () => {
