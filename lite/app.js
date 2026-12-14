@@ -1970,8 +1970,8 @@ async function oneKeyStockCheck() {
 }
 
 /* ---------- 在线热更新（Gitee 国内直连零缓存单文件热更新） ---------- */
-const APP_VER = '6.9';
-const APP_BUILD = 690;
+const APP_VER = '7.0';
+const APP_BUILD = 700;
 const APP_CHANNEL = 'lite';
 const GITEE_REPO = 'yang-hao666555/zhzw-update';
 const HOT_PENDING = {};
@@ -2282,9 +2282,11 @@ async function getSplitterPhotoBytes(ratio, port, acc) {
 
 async function runPullFiberOnce(oltIp, ponId) {
   try {
-    const s1 = await api('assist/pullFiberTest', { oltIP: oltIp, oltPonPortSequence: ponId }, 'zhzd/', 'GET');
+    const [s1, s2] = await Promise.all([
+      api('assist/pullFiberTest', { oltIP: oltIp, oltPonPortSequence: ponId }, 'zhzd/', 'GET'),
+      api('assist/pullFiberTest', { oltIP: oltIp, oltPonPortSequence: ponId }, 'zhzd/', 'GET'),
+    ]);
     if (String(s1.resultCode) !== '200' || !s1.data || !Array.isArray(s1.data.datas)) return '未发现终端';
-    const s2 = await api('assist/pullFiberTest', { oltIP: oltIp, oltPonPortSequence: ponId }, 'zhzd/', 'GET');
     if (String(s2.resultCode) !== '200' || !s2.data || !Array.isArray(s2.data.datas)) return '未发现终端';
     const dropped = [];
     for (const item of s1.data.datas) {
@@ -2376,10 +2378,7 @@ async function automateIpcOrder(item, isNewSplitter) {
     if (!rawPorts.length) throw new Error('未获取到分光器端口数据');
 
     const ratio = rawPorts.length <= 4 ? '1:4' : '1:8';
-    const outPorts = [];
-    let firstOccPort = 1, firstOccAcc = '';
-    for (let i = 0; i < rawPorts.length; i++) {
-      const p = rawPorts[i];
+    const parsed = rawPorts.map((p, i) => {
       const portName = p.splitterPortName || p.portName || ('端口' + (i + 1));
       const portId = p.splitterPortId || p.portId || '';
       const relatedBusiness = p.account || p.relatedBusiness || '';
@@ -2389,48 +2388,63 @@ async function automateIpcOrder(item, isNewSplitter) {
       const serialNumber = p.serialNumber || String(i + 1);
       const acc = extractIpcAccount(relatedBusiness);
       const isOccupied = status === '占用' || !!acc || relatedFamilyProdStatus === '在途';
+      return { p, i, portName, portId, relatedBusiness, status, relatedFamilyProdStatus, isCircuit, serialNumber, acc, isOccupied };
+    });
 
-      let pigTail = p.pigTail || (isOccupied ? '存在' : '不存在');
-      let pullfibersAccount = p.pullfibersAccount || '';
-      let hasTail = p.hasTail || '无';
-      let tailAccount = p.tailAccount || '';
-      let operSuggestion = p.operSuggestion || (isOccupied ? '' : '无需操作');
-      let portCheckMark = p.portCheckMark || '';
-      let portCheckMarkDesp = p.portCheckMarkDesp || '';
-      let accountResult = p.accountResult || '';
+    const occList = parsed.filter((x) => x.isOccupied);
+    const firstOcc = occList.find((x) => x.acc) || occList[0] || parsed[0];
+    const firstOccPort = firstOcc ? (Number(firstOcc.serialNumber) || 1) : 1;
+    const firstOccAcc = firstOcc ? (firstOcc.acc || '') : '';
 
-      if (isOccupied) {
-        pigTail = '存在';
-        setSt(`4/5 正在自动化处理 ${portName}（${i + 1}/${rawPorts.length}）：拔纤测试与查询…`);
-        if (!pullfibersAccount) pullfibersAccount = await runPullFiberOnce(oltIp, ponId);
-        if (!firstOccAcc && acc) { firstOccPort = Number(serialNumber) || (i + 1); firstOccAcc = acc; }
-        if (acc) {
-          hasTail = '有';
-          tailAccount = acc;
-          const sug = await api('assist/getOpersuggestion', {
-            pigTail: '存在', isPortRelatedOpticalCircuit: isCircuit, pullFibersAccount: pullfibersAccount,
-            tailAccount, hasTail: '有', ponId, relatedBusiness, status, oltIp,
-            buttonType: 'query', relatedFamilyProdStatus,
-          }, 'zhzd/', 'GET');
-          if (sug && String(sug.resultCode) === '200' && sug.data) {
-            operSuggestion = sug.data.opersuggestion || '保留尾纤';
-            portCheckMark = sug.data.portCheckMark || '';
-            portCheckMarkDesp = sug.data.portCheckMarkDesp || '';
-            accountResult = sug.data.accountResult || '';
+    setSt(`4/5 并发处理 ${occList.length} 个占用端口（拔纤测试 + 并发查询保留尾纤 + 上传核查图）…`);
+    const needPull = occList.some((x) => !x.p.pullfibersAccount);
+    const [sharedPull, detImgBytes] = await Promise.all([
+      needPull ? runPullFiberOnce(oltIp, ponId) : Promise.resolve('未发现终端'),
+      getSplitterPhotoBytes(ratio, firstOccPort, firstOccAcc),
+    ]);
+
+    const [outPorts] = await Promise.all([
+      Promise.all(parsed.map(async (x) => {
+        const { p, portName, portId, relatedBusiness, status, relatedFamilyProdStatus, isCircuit, serialNumber, acc, isOccupied } = x;
+        let pigTail = p.pigTail || (isOccupied ? '存在' : '不存在');
+        let pullfibersAccount = p.pullfibersAccount || '';
+        let hasTail = p.hasTail || '无';
+        let tailAccount = p.tailAccount || '';
+        let operSuggestion = p.operSuggestion || (isOccupied ? '' : '无需操作');
+        let portCheckMark = p.portCheckMark || '';
+        let portCheckMarkDesp = p.portCheckMarkDesp || '';
+        let accountResult = p.accountResult || '';
+
+        if (isOccupied) {
+          pigTail = '存在';
+          if (!pullfibersAccount) pullfibersAccount = sharedPull;
+          if (acc) {
+            hasTail = '有';
+            tailAccount = acc;
+            const sug = await api('assist/getOpersuggestion', {
+              pigTail: '存在', isPortRelatedOpticalCircuit: isCircuit, pullFibersAccount: pullfibersAccount,
+              tailAccount, hasTail: '有', ponId, relatedBusiness, status, oltIp,
+              buttonType: 'query', relatedFamilyProdStatus,
+            }, 'zhzd/', 'GET');
+            if (sug && String(sug.resultCode) === '200' && sug.data) {
+              operSuggestion = sug.data.opersuggestion || '保留尾纤';
+              portCheckMark = sug.data.portCheckMark || '';
+              portCheckMarkDesp = sug.data.portCheckMarkDesp || '';
+              accountResult = sug.data.accountResult || '';
+            }
           }
         }
-      }
-      outPorts.push({
-        splitterPortName: portName, splitterPortId: portId, account: relatedBusiness,
-        relatedFamilyProdStatus, status, pigTail, isPortRelatedOpticalCircuit: isCircuit,
-        pullfibersAccount, hasTail, tailAccount, operSuggestion,
-        portCheckMark, serialNumber, accountResult, portCheckMarkDesp,
-      });
-    }
+        return {
+          splitterPortName: portName, splitterPortId: portId, account: relatedBusiness,
+          relatedFamilyProdStatus, status, pigTail, isPortRelatedOpticalCircuit: isCircuit,
+          pullfibersAccount, hasTail, tailAccount, operSuggestion,
+          portCheckMark, serialNumber, accountResult, portCheckMarkDesp,
+        };
+      })),
+      uploadOrderImage(draftId, '', detImgBytes, 'ipc.jpg'),
+    ]);
 
-    setSt('5/5 上传核查图片并暂存草稿（不最终提交）…');
-    const detImg = await getSplitterPhotoBytes(ratio, firstOccPort, firstOccAcc);
-    await uploadOrderImage(draftId, '', detImg, 'ipc.jpg');
+    setSt('5/5 暂存草稿（不最终提交）…');
 
     const payload = {
       draftId, orderId, splitterId: deviceId, splitterName: deviceName,
