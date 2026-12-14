@@ -2783,6 +2783,17 @@ function renderIpcReview() {
     `<div class="small">标签账号：<b>${esc(p.tailAccount || '无')}</b> | 操作建议：<b style="color:var(--ok)">${esc(p.operSuggestion || '—')}</b></div>` +
     `</div>`
   ).join('');
+  if (el('ipc-post-name') && IPC_CUR.payload.draftId) {
+    el('ipc-post-name').textContent = '正在核查服务端照片…';
+    api('appCoreServlet.do?module=personal&method=QueryChooseImage', {
+      draftId: IPC_CUR.payload.draftId, operMethod: 'OperHd',
+    }, 'wechat/', 'GET').then((imgs) => {
+      const n = Array.isArray(imgs) ? imgs.length : 0;
+      if (el('ipc-post-name')) el('ipc-post-name').textContent = n > 0 ? `服务端已有 ${n} 张照片` : '服务端暂无照片（0 张）';
+    }).catch(() => {
+      if (el('ipc-post-name')) el('ipc-post-name').textContent = '未查询到照片';
+    });
+  }
 }
 
 async function loadIpcOrders() {
@@ -2904,7 +2915,11 @@ function initIpcAuto() {
   }
   if (el('ipc-pre-pick') && el('ipc-pre-file')) {
     el('ipc-pre-pick').onclick = () => {
-      if (NATIVE && window.prompt('ZHZW_PICK_IMAGE\npre', '') === 'QUEUED') return;
+      if (NATIVE) {
+        if (window.prompt('ZHZW_PICK_IMAGE\npre', '') === 'QUEUED') return;
+        toast('当前 APK 壳过旧无法调相册，请先覆盖安装最新 APK');
+        return;
+      }
       el('ipc-pre-file').click();
     };
     el('ipc-pre-file').onchange = async (e) => {
@@ -2918,7 +2933,11 @@ function initIpcAuto() {
   }
   if (el('ipc-post-pick') && el('ipc-post-file')) {
     el('ipc-post-pick').onclick = () => {
-      if (NATIVE && window.prompt('ZHZW_PICK_IMAGE\npost', '') === 'QUEUED') return;
+      if (NATIVE) {
+        if (window.prompt('ZHZW_PICK_IMAGE\npost', '') === 'QUEUED') return;
+        toast('当前 APK 壳过旧无法调相册，请先覆盖安装最新 APK');
+        return;
+      }
       el('ipc-post-file').click();
     };
     el('ipc-post-file').onchange = async (e) => {
@@ -2992,8 +3011,8 @@ function init() {
     };
   }
 /* ---------- 在线热更新（Gitee 国内直连零缓存单文件热更新） ---------- */
-const APP_VER = '7.2';
-const APP_BUILD = 720;
+const APP_VER = '7.3';
+const APP_BUILD = 730;
 const APP_CHANNEL = 'admin';
 const GITEE_REPO = 'yang-hao666555/zhzw-update';
 const HOT_PENDING = {};
