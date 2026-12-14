@@ -2572,11 +2572,12 @@ const _uuid = () => 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) 
 
 function extractIpcAccount(relatedBusiness) {
   const s = String(relatedBusiness || '').trim();
-  if (!s) return '';
+  if (!s || /^共0个$/.test(s)) return '';
   const m = s.match(/([a-zA-Z]\d{11}|[a-zA-Z]{4}[a-zA-Z0-9]{8,9})/);
   if (m) return m[1];
   const idx = s.indexOf('(');
-  return (idx > 0 ? s.slice(0, idx) : s).trim();
+  if (idx > 0) return s.slice(0, idx).trim();
+  return '';
 }
 
 async function getSplitterPhotoBytes(ratio, port, acc) {
@@ -2694,13 +2695,14 @@ async function automateIpcOrder(item, isNewSplitter) {
       const relatedFamilyProdStatus = p.relatedFamilyProdStatus || '';
       const isCircuit = String(p.isPortRelatedOpticalCircuit || '2');
       const serialNumber = p.serialNumber || String(i + 1);
-      const isOccupied = status === '占用' || !!relatedBusiness || relatedFamilyProdStatus === '在途';
+      const acc = extractIpcAccount(relatedBusiness);
+      const isOccupied = status === '占用' || !!acc || relatedFamilyProdStatus === '在途';
 
       let pigTail = p.pigTail || (isOccupied ? '存在' : '不存在');
       let pullfibersAccount = p.pullfibersAccount || '';
       let hasTail = p.hasTail || '无';
       let tailAccount = p.tailAccount || '';
-      let operSuggestion = p.operSuggestion || '';
+      let operSuggestion = p.operSuggestion || (isOccupied ? '' : '无需操作');
       let portCheckMark = p.portCheckMark || '';
       let portCheckMarkDesp = p.portCheckMarkDesp || '';
       let accountResult = p.accountResult || '';
@@ -2709,7 +2711,6 @@ async function automateIpcOrder(item, isNewSplitter) {
         pigTail = '存在';
         setSt(`4/5 正在自动化处理 ${portName}（${i + 1}/${rawPorts.length}）：拔纤测试与查询…`);
         if (!pullfibersAccount) pullfibersAccount = await runPullFiberOnce(oltIp, ponId);
-        const acc = extractIpcAccount(relatedBusiness);
         if (!firstOccAcc && acc) { firstOccPort = Number(serialNumber) || (i + 1); firstOccAcc = acc; }
         if (acc) {
           hasTail = '有';
@@ -2832,8 +2833,13 @@ function initIpcAuto() {
     if (!did) { toast('请先点开一条工单'); return; }
     try {
       toast('正在读取工单分光器信息…');
-      const d = CUR.detail || await orderDetail(did);
-      CUR.detail = d;
+      let d = CUR.detail;
+      if (!d || (!d.splitterId && !d.splitterName)) {
+        const det = await orderDetail(did);
+        d = (det && det.orderDetail) || det || {};
+        CUR.detail = d;
+      }
+      const oid = d.orderId || (CUR.row && (CUR.row.no || CUR.row.orderId)) || '';
       let sid = d.splitterId || '';
       let sname = d.splitterName || '';
       if (!sid && sname) {
@@ -2841,11 +2847,20 @@ function initIpcAuto() {
         const hit = sr && Array.isArray(sr.data) && sr.data[0];
         if (hit) { sid = hit.splitterId || hit.deviceId || ''; sname = hit.splitterName || hit.deviceName || sname; }
       }
-      if (!sid) { toast('该工单暂无分光器信息'); return; }
       openSheet(false);
       switchView('ipc');
+      // 若随清列表中已有该工单的未完成草稿，直接接续自动化，避免重复建预览
+      try {
+        const lr = await api('query/app/ipc/getOrderList', {}, 'zhzd/', 'GET');
+        const existing = lr && Array.isArray(lr.data) && lr.data.find((x) => x.orderId === oid && x.orderStatus === '未完成');
+        if (existing) {
+          automateIpcOrder(existing, false);
+          return;
+        }
+      } catch (e) {}
+      if (!sid) { toast('该工单暂无分光器信息'); return; }
       automateIpcOrder({
-        orderId: d.orderId || (CUR.row && (CUR.row.no || CUR.row.orderId)) || '', splitterId: sid, splitterName: sname,
+        orderId: oid, splitterId: sid, splitterName: sname,
         microAreaId: d.microareaId || '', microAreaName: d.microarea || '',
         operType: '3', fromOrder: true,
       }, true);
@@ -2910,8 +2925,8 @@ function init() {
     };
   }
 /* ---------- 在线热更新（Gitee 国内直连零缓存单文件热更新） ---------- */
-const APP_VER = '6.8';
-const APP_BUILD = 680;
+const APP_VER = '6.9';
+const APP_BUILD = 690;
 const APP_CHANNEL = 'admin';
 const GITEE_REPO = 'yang-hao666555/zhzw-update';
 const HOT_PENDING = {};
