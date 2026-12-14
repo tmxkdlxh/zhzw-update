@@ -287,7 +287,7 @@ td.txt{font-family:var(--font-ui)}
 <body>
 <div class="stick">
 <header>
-  <div class="brand"><b>智慧装维 <span class="ver" id="btn-update" title="点击检查更新" style="cursor:pointer;background:rgba(56,189,248,.24);color:#7dd3fc">v5.8.3</span></b><span class="sub">field assist · admin</span></div>
+  <div class="brand"><b>智慧装维 <span class="ver" id="btn-update" title="点击检查更新" style="cursor:pointer;background:rgba(16,185,129,.22);color:#6ee7b7">v6.5</span></b><span class="sub">field assist · admin</span></div>
   <div class="who" id="who">未登录</div>
   <button class="head-btn" id="btn-accounts">账号</button>
   <button class="head-btn" id="btn-logout" hidden>退出</button>
@@ -299,6 +299,8 @@ td.txt{font-family:var(--font-ui)}
   <button data-view="check">体检</button>
   <button data-view="roster">花名册</button>
   <button data-view="ai">大AI</button>
+  <button data-view="pt">P图</button>
+  <button data-view="ipc">核查</button>
 </nav>
 </div>
 
@@ -311,6 +313,7 @@ td.txt{font-family:var(--font-ui)}
       <button class="chip" data-cat="2_ts">投诉</button>
       <button class="chip" data-cat="1_znjj">智能家居</button>
       <button class="chip" data-cat="1_zw">组网</button>
+      <button class="chip ghost" id="btn-stock">一键盘点</button>
       <button class="chip ghost" id="btn-refresh">刷新</button>
     </div>
     <input class="search" id="kw" type="search" placeholder="搜索工单号 / 宽带账号 / 装机地址 / 分类" autocomplete="off">
@@ -366,6 +369,57 @@ td.txt{font-family:var(--font-ui)}
     <div class="panel" id="chat"><div class="msg ai">可问“查宽带账号 XXX 的光功率”或“我今天的待办工单有几单”。</div></div>
     <div class="chatbar"><input class="input" id="ai-input" placeholder="输入问题，回车发送" autocomplete="off">
       <button class="btn primary" id="btn-ai">发送</button></div>
+  </section>
+
+  <section class="view" id="page-pt" hidden>
+    <div class="panel">
+      <h2>分光器自由 P 图</h2>
+      <div class="row" style="margin-top:6px">
+        <label>分光比</label>
+        <select class="select" id="pt-ratio" style="width:auto;flex:1">
+          <option value="1:4">1:4 分光器</option>
+          <option value="1:8">1:8 分光器</option>
+        </select>
+        <label>端口</label>
+        <select class="select" id="pt-port" style="width:auto;flex:1"></select>
+      </div>
+      <div class="field-l" style="margin-top:10px;margin-bottom:8px">
+        <label>宽带账号 / 标签文字（自动缩放到纸条内）</label>
+        <input class="input" id="pt-text" placeholder="例如：hzqty68854201" autocomplete="off">
+      </div>
+      <div class="actions">
+        <button class="btn primary" id="pt-render">生成预览</button>
+        <button class="btn accent" id="pt-save">保存图片</button>
+      </div>
+    </div>
+    <div class="panel" style="padding:10px;text-align:center">
+      <canvas id="pt-canvas" width="960" height="1280" style="width:100%;max-width:480px;height:auto;border-radius:8px;border:1px solid var(--line);background:#1e293b"></canvas>
+    </div>
+  </section>
+
+  <section class="view" id="page-ipc" hidden>
+    <div class="panel">
+      <h2>核查端口 / 随清自动化</h2>
+      <div class="small dim" style="margin-bottom:8px">自动完成：分光器预览（全选是 + 上传清查前图 + 提交）→ 占用端口拔纤测试 → 填宽带账号查询保留尾纤 → <b>暂存草稿（不最终提交，供你核对）</b></div>
+      <div class="actions">
+        <button class="btn primary" id="ipc-refresh">拉取随清列表</button>
+        <button class="btn" id="ipc-search-btn">搜分光器</button>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <input class="input" id="ipc-kw" placeholder="输入分光器名称/编号搜索（新开核查）" autocomplete="off" style="flex:1">
+      </div>
+      <div class="small dim" id="ipc-status" style="margin-top:8px">点击“拉取随清列表”查看在途/未完成与已完成单</div>
+    </div>
+    <div id="ipc-list"></div>
+    <div class="panel" id="ipc-review" hidden>
+      <h2 id="ipc-rev-title">待检查草稿</h2>
+      <div class="small dim" id="ipc-rev-meta" style="margin-bottom:8px"></div>
+      <div id="ipc-rev-ports"></div>
+      <div class="actions" style="margin-top:12px">
+        <button class="btn accent" id="ipc-final-submit">确认无误，最终提交</button>
+        <button class="btn" id="ipc-rev-close">收起</button>
+      </div>
+    </div>
   </section>
 </main>
 
@@ -461,7 +515,7 @@ td.txt{font-family:var(--font-ui)}
 <div id="login" class="on">
   <div class="login-box">
     <h1>智慧装维 · 管理员版本</h1>
-    <div class="sub">v5.8 · 本地加密直连 · 数据仅存本机</div>
+    <div class="sub">v6.5 · 启动自动热更新 · 一键盘点</div>
     <div class="notice">普通浏览器会拦截跨域请求：电脑请用 <b>launch-offline.bat</b> 打开，手机请安装 APK。</div>
     <div id="l-accs" hidden>
       <label class="small dim">已保存账号（点选快速切换）</label>

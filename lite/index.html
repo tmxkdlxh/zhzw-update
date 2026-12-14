@@ -133,13 +133,26 @@ main{padding:10px 12px 34px;max-width:780px;margin:0 auto}
   pointer-events:none;transition:.2s;max-width:86vw;text-align:center;z-index:60;
   box-shadow:0 8px 24px rgba(15,23,42,.25)}
 #toast.on{opacity:1;transform:translate(-50%,0)}
+.ov{position:fixed;inset:0;background:var(--bg);z-index:35;display:flex;flex-direction:column}
+.ovhead{display:flex;align-items:center;gap:10px;padding:11px 14px;background:var(--nav);color:var(--nav-ink);border-bottom:2px solid var(--primary)}
+.ovhead .t{font-size:15.5px;font-weight:700}
+.ovbody{flex:1;overflow:auto;padding:12px;max-width:780px;width:100%;margin:0 auto}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);padding:13px;margin-bottom:11px;box-shadow:var(--sh)}
+.panel h2{margin:0 0 10px;font-size:15px;font-weight:700}
+.actions{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.actions .btn{flex:1}
+.input,.select{width:100%;border:1px solid var(--line-2);background:var(--surface);border-radius:var(--r);padding:9px 12px;outline:none;font-size:14px}
+.small{font-size:12px}.dim{color:var(--ink-3)}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
 <header>
-  <b>睿智装维</b><span class="ver" id="btn-update" title="点击检查更新" style="cursor:pointer;background:rgba(56,189,248,.24);color:#7dd3fc">v5.8.3</span>
+  <b>睿智装维</b><span class="ver" id="btn-update" title="点击检查更新" style="cursor:pointer;background:rgba(16,185,129,.22);color:#6ee7b7">v6.5</span>
   <span class="who" id="who"></span>
+  <button class="head-btn" id="btn-pt">P图</button>
+  <button class="head-btn" id="btn-ipc">核查</button>
+  <button class="head-btn" id="btn-stock">盘点</button>
   <button class="head-btn" id="btn-refresh">刷新</button>
 </header>
 <main>
@@ -183,10 +196,71 @@ main{padding:10px 12px 34px;max-width:780px;margin:0 auto}
 <div id="login" class="on">
   <div class="login-box">
     <h1>睿智装维</h1>
-    <div class="sub">v5.8 · 绑定手机号后自动登录拉单</div>
+    <div class="sub">v6.5 · 启动自动热更新 · 一键盘点</div>
     <input id="phone" type="tel" inputmode="numeric" maxlength="11" placeholder="输入 11 位手机号" autocomplete="off">
     <button class="btn primary" id="btn-go">登 录</button>
     <div id="tip"></div>
+  </div>
+</div>
+
+<div id="ov-pt" class="ov" hidden>
+  <div class="ovhead">
+    <button class="head-btn" id="pt-back">返回</button>
+    <div class="t">分光器自由 P 图</div>
+  </div>
+  <div class="ovbody">
+    <div class="panel">
+      <div class="row" style="margin-top:0;align-items:center">
+        <label style="font-size:12.5px;color:var(--ink-2)">分光比</label>
+        <select class="select" id="pt-ratio" style="width:auto;flex:1">
+          <option value="1:4">1:4 分光器</option>
+          <option value="1:8">1:8 分光器</option>
+        </select>
+        <label style="font-size:12.5px;color:var(--ink-2)">端口</label>
+        <select class="select" id="pt-port" style="width:auto;flex:1"></select>
+      </div>
+      <div style="margin-top:10px">
+        <label class="small dim" style="display:block;margin-bottom:5px">宽带账号 / 标签文字（自动缩放到纸条内）</label>
+        <input class="input" id="pt-text" placeholder="例如：hzqty68854201" autocomplete="off">
+      </div>
+      <div class="actions">
+        <button class="btn primary" id="pt-render">生成预览</button>
+        <button class="btn accent" id="pt-save">保存图片</button>
+      </div>
+    </div>
+    <div class="panel" style="padding:10px;text-align:center">
+      <canvas id="pt-canvas" width="960" height="1280" style="width:100%;max-width:480px;height:auto;border-radius:8px;border:1px solid var(--line);background:#1e293b"></canvas>
+    </div>
+  </div>
+</div>
+
+<div id="ov-ipc" class="ov" hidden>
+  <div class="ovhead">
+    <button class="head-btn" id="ipc-back">返回</button>
+    <div class="t">核查端口 / 随清自动化</div>
+  </div>
+  <div class="ovbody">
+    <div class="panel">
+      <div class="small dim" style="margin-bottom:8px">自动完成：分光器预览（全选是 + 上传清查前图 + 提交）→ 占用端口拔纤测试 → 填宽带账号查询保留尾纤 → <b>暂存草稿（不最终提交，供你核对）</b></div>
+      <div class="actions">
+        <button class="btn primary" id="ipc-refresh">拉取随清列表</button>
+        <button class="btn" id="ipc-search-btn">搜分光器</button>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <input class="input" id="ipc-kw" placeholder="输入分光器名称/编号搜索（新开核查）" autocomplete="off" style="flex:1">
+      </div>
+      <div class="small dim" id="ipc-status" style="margin-top:8px">点击“拉取随清列表”查看在途/未完成与已完成单</div>
+    </div>
+    <div id="ipc-list"></div>
+    <div class="panel" id="ipc-review" hidden>
+      <h2 id="ipc-rev-title">待检查草稿</h2>
+      <div class="small dim" id="ipc-rev-meta" style="margin-bottom:8px"></div>
+      <div id="ipc-rev-ports"></div>
+      <div class="actions" style="margin-top:12px">
+        <button class="btn accent" id="ipc-final-submit">确认无误，最终提交</button>
+        <button class="btn" id="ipc-rev-close">收起</button>
+      </div>
+    </div>
   </div>
 </div>
 
